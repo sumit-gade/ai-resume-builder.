@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ResumeAI – Build Your Resume in Seconds</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    /* ============================================================
+       CSS VARIABLES & RESET
+    ============================================================ */
+    :root {
+      --bg:      #0f0e17;
+      --surface: #1a1927;
+      --border:  #2e2c45;
+      --accent:  #ff6b35;
+      --accent2: #f7c59f;
+      --text:    #fffffe;
+      --muted:   #a7a9be;
+      --card:    #17162b;
+      --green:   #4caf50;
+      --yellow:  #ffc107;
+      --red:     #f44336;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ============================================================
+       HERO
+    ============================================================ */
+    .hero {
+      position: relative; z-index: 1;
+      text-align: center;
+      padding: 80px 24px 60px;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255,107,53,0.12);
+      border: 1px solid rgba(255,107,53,0.35);
+      color: var(--accent);
+      font-size: 13px; font-weight: 600;
+      letter-spacing: 1px; text-transform: uppercase;
+      padding: 6px 18px; border-radius: 100px; margin-bottom: 28px;
+    }
+    .hero h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.4rem, 6vw, 4.8rem);
+      font-weight: 900; line-height: 1.1;
+      letter-spacing: -1px; max-width: 800px;
+      margin: 0 auto 20px;
+    }
+    .hero h1 span {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .hero p {
+      color: var(--muted); font-size: 1.1rem;
+      max-width: 560px; margin: 0 auto 36px; line-height: 1.7;
+    }
+    .hero-cta {
+      display: inline-block; background: var(--accent); color: #fff;
+      font-weight: 600; font-size: 1rem; padding: 14px 36px;
+      border-radius: 100px; cursor: pointer; border: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 30px rgba(255,107,53,0.3);
+    }
+    .hero-cta:hover { transform: translateY(-2px); box-shadow: 0 0 45px rgba(255,107,53,0.5); }
+
+    /* ============================================================
+       STATS
+    ============================================================ */
+    .stats-strip {
+      position: relative; z-index: 1;
+      display: flex; justify-content: center;
+      gap: 40px; flex-wrap: wrap; padding: 0 24px 60px;
+    }
+    .stat { text-align: center; }
+    .stat-num { font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 700; color: var(--accent); }
+    .stat-label { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    /* ============================================================
+       BUILDER LAYOUT
+    ============================================================ */
+    .builder {
+      position: relative; z-index: 1;
+      max-width: 1260px; margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+    .builder-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px; align-items: start;
+    }
+    @media (max-width: 900px) { .builder-grid { grid-template-columns: 1fr; } }
+
+    /* ============================================================
+       FORM PANEL
+    ============================================================ */
+    .form-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px; padding: 36px;
+    }
+    .panel-title { font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 700; margin-bottom: 6px; }
+    .panel-sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+
+    .form-group { margin-bottom: 20px; }
+    .form-group label {
+      display: block; font-size: 13px; font-weight: 600;
+      letter-spacing: 0.5px; color: var(--muted);
+      text-transform: uppercase; margin-bottom: 8px;
+    }
+    .form-group input,
+    .form-group textarea {
+      width: 100%; background: var(--card);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px 16px; color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: 15px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none; resize: vertical;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255,107,53,0.15);
+    }
+    .form-group input::placeholder,
+    .form-group textarea::placeholder { color: #4a4868; }
+
+    .form-divider { height: 1px; background: var(--border); margin: 24px 0; }
+
+    .form-section-head {
+      font-size: 12px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 16px;
+    }
+
+    /* Template selector */
+    .template-selector { display: flex; gap: 10px; margin-bottom: 28px; }
+    .tmpl-btn {
+      flex: 1; padding: 10px 8px; border-radius: 10px;
+      border: 2px solid var(--border); background: var(--card);
+      color: var(--muted); font-family: 'DM Sans', sans-serif;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s; text-align: center;
+    }
+    .tmpl-btn:hover { border-color: var(--accent); color: var(--text); }
+    .tmpl-btn.active { border-color: var(--accent); background: rgba(255,107,53,0.12); color: var(--accent); }
+
+    /* ── AI Summary row ── */
+    .ai-summary-row {
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .ai-summary-row textarea { flex: 1; }
+    .btn-ai-gen {
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: #fff; border: none; border-radius: 12px;
+      padding: 13px 14px; font-family: 'DM Sans', sans-serif;
+      font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(124,58,237,0.3);
+      line-height: 1.3;
+    }
+    .btn-ai-gen:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,58,237,0.45); }
+    .btn-ai-gen:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    /* Action buttons */
+    .btn-generate {
+      width: 100%; padding: 15px;
+      background: linear-gradient(135deg, var(--accent), #e05a2b);
+      color: #fff; border: none; border-radius: 12px;
+      font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600;
+      cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(255,107,53,0.3); margin-bottom: 12px;
+    }
+    .btn-generate:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(255,107,53,0.45); }
+    .btn-generate:active { transform: translateY(0); }
+
+    .btn-row { display: flex; gap: 10px; margin-bottom: 10px; }
+    .btn-download {
+      flex: 1; padding: 12px; border-radius: 12px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px;
+      font-weight: 600; cursor: pointer; transition: all 0.2s; text-align: center;
+    }
+    .btn-download-free { background: transparent; border: 2px solid var(--border); color: var(--text); }
+    .btn-download-free:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-download-premium {
+      background: linear-gradient(135deg, #f7c59f, #e8a87c);
+      border: none; color: #1a1927;
+    }
+    .btn-download-premium:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(247,197,159,0.35); }
+
+    /* Share link row */
+    .share-link-row {
+      display: flex; gap: 8px; align-items: center;
+    }
+    .share-link-input {
+      flex: 1; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px; color: var(--muted);
+      font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none;
+    }
+    .btn-copy-link {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px; color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: 13px;
+      font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap;
+    }
+    .btn-copy-link:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ============================================================
+       ATS SCORE PANEL
+    ============================================================ */
+    .ats-panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px; margin-top: 16px;
+    }
+    .ats-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .ats-title { font-size: 14px; font-weight: 700; color: var(--text); }
+    .ats-score-badge {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem; font-weight: 700;
+    }
+    .ats-score-badge.high  { color: var(--green); }
+    .ats-score-badge.mid   { color: var(--yellow); }
+    .ats-score-badge.low   { color: var(--red); }
+
+    .ats-bar-wrap {
+      background: var(--border); border-radius: 100px;
+      height: 8px; margin-bottom: 14px; overflow: hidden;
+    }
+    .ats-bar {
+      height: 100%; border-radius: 100px;
+      transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+    }
+    .ats-bar.high  { background: var(--green); }
+    .ats-bar.mid   { background: var(--yellow); }
+    .ats-bar.low   { background: var(--red); }
+
+    .ats-checks { display: flex; flex-direction: column; gap: 8px; }
+    .ats-check {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13px; color: var(--muted);
+    }
+    .ats-check-icon { font-size: 14px; flex-shrink: 0; }
+
+    .ats-keywords { margin-top: 12px; }
+    .ats-keywords-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .ats-kw-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ats-kw-tag {
+      font-size: 12px; padding: 3px 10px; border-radius: 100px;
+      font-weight: 500;
+    }
+    .ats-kw-tag.found    { background: rgba(76,175,80,0.15);  color: #81c784; border: 1px solid rgba(76,175,80,0.3); }
+    .ats-kw-tag.missing  { background: rgba(244,67,54,0.12);  color: #ef9a9a; border: 1px solid rgba(244,67,54,0.25); }
+
+    /* ============================================================
+       PREVIEW PANEL
+    ============================================================ */
+    .preview-panel { position: sticky; top: 24px; }
+    .preview-header {
+      display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 16px;
+    }
+    .preview-label { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.5px; text-transform: uppercase; }
+    .preview-live-badge {
+      font-size: 11px; font-weight: 600; color: var(--green);
+      background: rgba(76,175,80,0.12);
+      border: 1px solid rgba(76,175,80,0.3);
+      padding: 3px 10px; border-radius: 100px; display: none;
+    }
+    .preview-live-badge.visible { display: block; }
+    .preview-actions { display: flex; gap: 8px; align-items: center; }
+    .preview-save-indicator {
+      font-size: 12px; color: var(--muted);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .save-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green); display: inline-block;
+    }
+
+    #resume-output {
+      background: #fff; border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      overflow: hidden; min-height: 400px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .empty-state { text-align: center; padding: 60px 40px; }
+    .empty-icon { font-size: 48px; margin-bottom: 16px; }
+    .empty-state h3 { color: #aaa; font-size: 1.1rem; font-weight: 500; margin-bottom: 8px; }
+    .empty-state p { color: #ccc; font-size: 14px; }
+
+    /* ============================================================
+       RESUME TEMPLATES
+    ============================================================ */
+
+    /* ── TEMPLATE 1: Classic Dark ── */
+    .resume.tmpl-1 { font-family: 'DM Sans', sans-serif; color: #222; width: 100%; }
+    .resume.tmpl-1 .r-header { background: #1a1927; color: #fff; padding: 36px 40px; }
+    .resume.tmpl-1 .r-name { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 6px; }
+    .resume.tmpl-1 .r-contact { font-size: 13px; color: #a7a9be; display: flex; gap: 16px; flex-wrap: wrap; }
+    .resume.tmpl-1 .r-body { padding: 32px 40px; }
+    .resume.tmpl-1 .r-section { margin-bottom: 28px; }
+    .resume.tmpl-1 .r-section-title { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #ff6b35; border-bottom: 2px solid #ff6b35; padding-bottom: 6px; margin-bottom: 16px; }
+    .resume.tmpl-1 .r-skills-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .resume.tmpl-1 .r-skill-tag { background: #f0f0f5; color: #333; font-size: 13px; font-weight: 500; padding: 5px 14px; border-radius: 100px; }
+    .resume.tmpl-1 .r-edu-item { margin-bottom: 12px; }
+    .resume.tmpl-1 .r-edu-degree { font-weight: 600; font-size: 15px; color: #111; }
+    .resume.tmpl-1 .r-edu-school { font-size: 13px; color: #666; margin-top: 2px; }
+    .resume.tmpl-1 .r-edu-year { font-size: 12px; color: #999; margin-top: 2px; }
+    .resume.tmpl-1 .r-summary { font-size: 14px; line-height: 1.7; color: #444; }
+    .resume.tmpl-1 .r-project-item { margin-bottom: 14px; }
+    .resume.tmpl-1 .r-project-name { font-weight: 600; font-size: 15px; }
+    .resume.tmpl-1 .r-project-desc { font-size: 13px; color: #555; margin-top: 3px; line-height: 1.6; }
+
+    /* ── TEMPLATE 2: Ocean Blue ── */
+    .resume.tmpl-2 { font-family: 'DM Sans', sans-serif; color: #222; width: 100%; }
+    .resume.tmpl-2 .r-header { background: #1d3557; color: #fff; padding: 36px 40px; display: flex; align-items: center; gap: 20px; }
+    .resume.tmpl-2 .r-avatar { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 700; flex-shrink: 0; border: 3px solid rgba(255,255,255,0.25); }
+    .resume.tmpl-2 .r-name { font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 900; margin-bottom: 4px; }
+    .resume.tmpl-2 .r-contact { font-size: 13px; color: #a8c8e8; display: flex; gap: 16px; flex-wrap: wrap; }
+    .resume.tmpl-2 .r-body { display: grid; grid-template-columns: 2fr 1fr; }
+    .resume.tmpl-2 .r-main { padding: 28px 32px; }
+    .resume.tmpl-2 .r-sidebar { background: #f0f4f8; padding: 28px 24px; }
+    .resume.tmpl-2 .r-section { margin-bottom: 24px; }
+    .resume.tmpl-2 .r-section-title { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #1d3557; margin-bottom: 12px; padding-bottom: 5px; border-bottom: 2px solid #1d3557; }
+    .resume.tmpl-2 .r-skills-wrap { display: flex; flex-wrap: wrap; gap: 7px; }
+    .resume.tmpl-2 .r-skill-tag { background: #1d3557; color: #fff; font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: 4px; }
+    .resume.tmpl-2 .r-edu-item { margin-bottom: 12px; }
+    .resume.tmpl-2 .r-edu-degree { font-weight: 600; font-size: 14px; }
+    .resume.tmpl-2 .r-edu-school { font-size: 13px; color: #555; margin-top: 2px; }
+    .resume.tmpl-2 .r-edu-year { font-size: 12px; color: #888; margin-top: 2px; }
+    .resume.tmpl-2 .r-summary { font-size: 14px; line-height: 1.7; color: #444; }
+    .resume.tmpl-2 .r-project-item { margin-bottom: 12px; }
+    .resume.tmpl-2 .r-project-name { font-weight: 600; font-size: 14px; }
+    .resume.tmpl-2 .r-project-desc { font-size: 13px; color: #555; margin-top: 2px; line-height: 1.5; }
+
+    /* ── TEMPLATE 3: Forest Green ── */
+    .resume.tmpl-3 { font-family: 'DM Sans', sans-serif; color: #222; width: 100%; }
+    .resume.tmpl-3 .r-header { background: linear-gradient(135deg, #2d6a4f, #1b4332); color: #fff; padding: 36px 40px; position: relative; overflow: hidden; }
+    .resume.tmpl-3 .r-header::after { content: ''; position: absolute; right: -30px; top: -30px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.05); }
+    .resume.tmpl-3 .r-name { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 900; margin-bottom: 6px; }
+    .resume.tmpl-3 .r-contact { font-size: 13px; color: #b7e4c7; display: flex; gap: 16px; flex-wrap: wrap; }
+    .resume.tmpl-3 .r-body { padding: 32px 40px; }
+    .resume.tmpl-3 .r-section { margin-bottom: 26px; }
+    .resume.tmpl-3 .r-section-title { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #2d6a4f; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+    .resume.tmpl-3 .r-section-title::after { content: ''; flex: 1; height: 1px; background: #d8f3dc; }
+    .resume.tmpl-3 .r-skills-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .resume.tmpl-3 .r-skill-tag { background: #d8f3dc; color: #1b4332; font-size: 13px; font-weight: 600; padding: 5px 14px; border-radius: 6px; }
+    .resume.tmpl-3 .r-edu-item { margin-bottom: 12px; padding-left: 16px; border-left: 3px solid #2d6a4f; }
+    .resume.tmpl-3 .r-edu-degree { font-weight: 600; font-size: 15px; }
+    .resume.tmpl-3 .r-edu-school { font-size: 13px; color: #555; margin-top: 2px; }
+    .resume.tmpl-3 .r-edu-year { font-size: 12px; color: #888; margin-top: 2px; }
+    .resume.tmpl-3 .r-summary { font-size: 14px; line-height: 1.7; color: #444; }
+    .resume.tmpl-3 .r-project-item { margin-bottom: 14px; padding: 12px 16px; background: #f8fff8; border-radius: 8px; border-left: 3px solid #2d6a4f; }
+    .resume.tmpl-3 .r-project-name { font-weight: 600; font-size: 14px; color: #1b4332; }
+    .resume.tmpl-3 .r-project-desc { font-size: 13px; color: #555; margin-top: 3px; line-height: 1.5; }
+
+    /* ============================================================
+       AI LOADING SPINNER
+    ============================================================ */
+    .ai-loading {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ============================================================
+       MODALS (Premium + Share)
+    ============================================================ */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(6px);
+      z-index: 100; align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 24px; padding: 48px 40px;
+      max-width: 420px; width: 90%;
+      text-align: center; position: relative;
+    }
+    .modal-icon { font-size: 48px; margin-bottom: 20px; }
+    .modal-title { font-family: 'Playfair Display', serif; font-size: 1.6rem; margin-bottom: 12px; }
+    .modal-desc { color: var(--muted); font-size: 15px; line-height: 1.6; margin-bottom: 28px; }
+    .modal-price {
+      display: inline-block;
+      background: linear-gradient(135deg, #f7c59f, #e8a87c);
+      color: #1a1927; font-size: 1.5rem; font-weight: 700;
+      padding: 10px 28px; border-radius: 100px; margin-bottom: 24px;
+    }
+    .modal-features { list-style: none; text-align: left; margin-bottom: 28px; }
+    .modal-features li { padding: 8px 0; color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+    .modal-features li::before { content: '✓'; color: var(--green); font-weight: 700; }
+    .btn-modal-pay {
+      width: 100%; padding: 15px;
+      background: linear-gradient(135deg, #f7c59f, #e8a87c);
+      color: #1a1927; border: none; border-radius: 12px;
+      font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700;
+      cursor: pointer; margin-bottom: 12px; transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-modal-pay:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(247,197,159,0.3); }
+    .btn-modal-close { background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; text-decoration: underline; }
+
+    /* Share modal */
+    .share-modal-box { max-width: 480px; text-align: left; }
+    .share-modal-box .modal-title { text-align: center; }
+    .share-link-display {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+      font-size: 13px; color: var(--muted);
+      word-break: break-all; margin-bottom: 20px;
+      line-height: 1.6;
+    }
+    .share-modal-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .share-modal-btn {
+      flex: 1; min-width: 120px; padding: 11px 16px;
+      border-radius: 12px; border: none;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: transform 0.2s; text-align: center;
+    }
+    .share-modal-btn:hover { transform: translateY(-2px); }
+    .smbtn-copy { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .smbtn-wa  { background: #25D366; color: #fff; }
+    .smbtn-tg  { background: #0088cc; color: #fff; }
+
+    /* ============================================================
+       FOOTER & SHARE STRIP
+    ============================================================ */
+    .share-strip {
+      position: relative; z-index: 1;
+      max-width: 700px; margin: 0 auto 60px;
+      padding: 0 24px; text-align: center;
+    }
+    .share-strip p { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+    .share-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .share-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 20px; border-radius: 100px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+      cursor: pointer; border: none; transition: transform 0.2s;
+    }
+    .share-btn:hover { transform: translateY(-2px); }
+    .share-wa  { background: #25D366; color: #fff; }
+    .share-tg  { background: #0088cc; color: #fff; }
+    .share-rd  { background: #FF4500; color: #fff; }
+
+    .footer {
+      position: relative; z-index: 1;
+      text-align: center; padding: 40px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 14px;
+    }
+    .footer span { color: var(--accent); }
+
+    /* ============================================================
+       TOAST
+    ============================================================ */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: #222; border: 1px solid var(--border);
+      color: var(--text); padding: 14px 22px; border-radius: 12px;
+      font-size: 14px; font-weight: 500; z-index: 200;
+      transform: translateY(80px); opacity: 0;
+      transition: all 0.3s ease; max-width: 300px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ============================================================
+       API KEY SECTION
+    ============================================================ */
+    .api-key-row {
+      display: flex; gap: 8px; align-items: center; margin-bottom: 10px;
+    }
+    .api-key-row input {
+      flex: 1; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px; color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none;
+    }
+    .api-key-row input:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,0.15); }
+    .api-key-hint { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+    .api-key-hint a { color: #a78bfa; }
+
+    @media (max-width: 600px) {
+      .hero { padding: 60px 20px 40px; }
+      .form-panel { padding: 24px 20px; }
+      .resume.tmpl-2 .r-body { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero">
+    <div class="hero-badge">✦ AI-Powered Resume Builder</div>
+    <h1>Create Your Resume <br/><span>in Seconds</span></h1>
+    <p>AI-generated summaries, ATS scoring, shareable links & PDF export — all free, no sign-up needed.</p>
+    <button class="hero-cta" onclick="document.getElementById('builder-section').scrollIntoView({behavior:'smooth'})">
+      Build My Resume ↓
+    </button>
+  </section>
+
+  <!-- STATS -->
+  <div class="stats-strip">
+    <div class="stat"><div class="stat-num">AI</div><div class="stat-label">Summary Generator</div></div>
+    <div class="stat"><div class="stat-num">ATS</div><div class="stat-label">Score Checker</div></div>
+    <div class="stat"><div class="stat-num">🔗</div><div class="stat-label">Shareable Links</div></div>
+    <div class="stat"><div class="stat-num">Auto</div><div class="stat-label">Progress Saved</div></div>
+  </div>
+
+  <!-- ===================== BUILDER ===================== -->
+  <section class="builder" id="builder-section">
+    <div class="builder-grid">
+
+      <!-- ══ LEFT: FORM ══ -->
+      <div class="form-panel">
+        <div class="panel-title">Your Details</div>
+        <div class="panel-sub">Your progress is auto-saved in your browser. <span id="last-saved-txt" style="color:var(--green);font-size:13px;"></span></div>
+
+        <!-- API KEY -->
+        <div class="form-section-head">🤖 AI API Key (for Summary Generator)</div>
+        <div class="api-key-row">
+          <input type="password" id="inp-apikey" placeholder="sk-ant-api03-... (Anthropic API Key)" />
+        </div>
+        <div class="api-key-hint">
+          Get a free key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>. 
+          Your key stays in your browser only — never sent to our servers.
+        </div>
+
+        <!-- Template selector -->
+        <div class="form-section-head">Choose Template</div>
+        <div class="template-selector">
+          <button class="tmpl-btn active" onclick="selectTemplate(1, this)">🖤 Classic</button>
+          <button class="tmpl-btn" onclick="selectTemplate(2, this)">🔵 Ocean</button>
+          <button class="tmpl-btn" onclick="selectTemplate(3, this)">🌿 Forest</button>
+        </div>
+
+        <!-- Personal Info -->
+        <div class="form-section-head">Personal Info</div>
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" id="inp-name" placeholder="e.g. Rahul Sharma" />
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="inp-email" placeholder="rahul@email.com" />
+        </div>
+        <div class="form-group">
+          <label>Phone</label>
+          <input type="text" id="inp-phone" placeholder="+91 98765 43210" />
+        </div>
+        <div class="form-group">
+          <label>Target Job Role</label>
+          <input type="text" id="inp-jobrole" placeholder="e.g. Frontend Developer, Data Analyst" />
+        </div>
+
+        <div class="form-divider"></div>
+        <div class="form-section-head">Professional Summary</div>
+        <div class="form-group">
+          <label>Summary</label>
+          <!-- AI Generate button is inline with the textarea -->
+          <div class="ai-summary-row">
+            <textarea id="inp-summary" rows="4" placeholder="Write your summary here, or click ✨ AI Generate to create one automatically..."></textarea>
+            <button class="btn-ai-gen" id="btn-ai" onclick="generateAISummary()">
+              ✨ AI<br/>Generate
+            </button>
+          </div>
+        </div>
+
+        <div class="form-divider"></div>
+        <div class="form-section-head">Skills</div>
+        <div class="form-group">
+          <label>Skills (comma separated) *</label>
+          <input type="text" id="inp-skills" placeholder="e.g. JavaScript, React, Python, SQL, Git" />
+        </div>
+
+        <div class="form-divider"></div>
+        <div class="form-section-head">Education</div>
+        <div class="form-group">
+          <label>Degree / Course *</label>
+          <input type="text" id="inp-degree" placeholder="e.g. B.Tech in Computer Science" />
+        </div>
+        <div class="form-group">
+          <label>College / School</label>
+          <input type="text" id="inp-college" placeholder="e.g. IIT Delhi" />
+        </div>
+        <div class="form-group">
+          <label>Year</label>
+          <input type="text" id="inp-year" placeholder="e.g. 2021 – 2025" />
+        </div>
+
+        <div class="form-divider"></div>
+        <div class="form-section-head">Projects (Optional)</div>
+        <div class="form-group">
+          <label>Project 1 Name</label>
+          <input type="text" id="inp-p1name" placeholder="e.g. E-commerce Website" />
+        </div>
+        <div class="form-group">
+          <label>Project 1 Description</label>
+          <textarea id="inp-p1desc" rows="2" placeholder="Brief description of what you built..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Project 2 Name</label>
+          <input type="text" id="inp-p2name" placeholder="e.g. Chat Application" />
+        </div>
+        <div class="form-group">
+          <label>Project 2 Description</label>
+          <textarea id="inp-p2desc" rows="2" placeholder="Brief description..."></textarea>
+        </div>
+
+        <div class="form-divider"></div>
+
+        <!-- ATS CHECKER -->
+        <div class="form-section-head">📊 ATS Score Checker</div>
+        <div class="ats-panel" id="ats-panel">
+          <div style="color:var(--muted);font-size:13px;">Generate your resume to see your ATS score.</div>
+        </div>
+
+        <div class="form-divider"></div>
+
+        <!-- ACTION BUTTONS -->
+        <button class="btn-generate" onclick="generateResume()">✦ Generate Resume</button>
+
+        <div class="btn-row">
+          <button class="btn-download btn-download-free" onclick="downloadPDF()">⬇ Download PDF</button>
+          <button class="btn-download btn-download-premium" onclick="openPremium()">👑 Premium ₹49</button>
+        </div>
+
+        <!-- SHAREABLE LINK -->
+        <div style="margin-top:12px;">
+          <div class="form-section-head" style="margin-bottom:10px;">🔗 Shareable Link</div>
+          <div class="share-link-row">
+            <input class="share-link-input" id="share-link-inp" readonly placeholder="Click 'Generate Resume' first…" />
+            <button class="btn-copy-link" onclick="openShareModal()">Share ↗</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ══ RIGHT: PREVIEW ══ -->
+      <div class="preview-panel">
+        <div class="preview-header">
+          <span class="preview-label">Live Preview</span>
+          <div class="preview-actions">
+            <span class="preview-save-indicator" id="save-indicator" style="display:none;">
+              <span class="save-dot"></span> Saved
+            </span>
+            <span class="preview-live-badge" id="live-badge">● LIVE</span>
+          </div>
+        </div>
+        <div id="resume-output">
+          <div class="empty-state" id="empty-state">
+            <div class="empty-icon">📄</div>
+            <h3>Your resume will appear here</h3>
+            <p>Fill in your details and click "Generate Resume"</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================== SHARE STRIP ===================== -->
+  <div class="share-strip">
+    <p>Love this tool? Share it with friends 👇</p>
+    <div class="share-btns">
+      <button class="share-btn share-wa" onclick="shareApp('whatsapp')">💬 WhatsApp</button>
+      <button class="share-btn share-tg" onclick="shareApp('telegram')">✈ Telegram</button>
+      <button class="share-btn share-rd" onclick="shareApp('reddit')">🟠 Reddit</button>
+    </div>
+  </div>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="footer">Made with <span>♥</span> · ResumeAI v2 · Free Forever</footer>
+
+  <!-- ===================== PREMIUM MODAL ===================== -->
+  <div class="modal-overlay" id="premium-modal">
+    <div class="modal-box">
+      <div class="modal-icon">👑</div>
+      <div class="modal-title">Go Premium</div>
+      <div class="modal-desc">Unlock exclusive templates and stand out from the crowd.</div>
+      <div class="modal-price">Only ₹49</div>
+      <ul class="modal-features">
+        <li>5 exclusive premium templates</li>
+        <li>Unlimited PDF downloads</li>
+        <li>ATS-optimized formatting</li>
+        <li>No watermark</li>
+        <li>Priority support</li>
+      </ul>
+      <button class="btn-modal-pay" onclick="showToast('🎉 Payment feature coming soon! Use Razorpay integration.')">Pay ₹49 & Unlock</button><br/>
+      <button class="btn-modal-close" onclick="closePremium()">No thanks, stay free</button>
+    </div>
+  </div>
+
+  <!-- ===================== SHARE MODAL ===================== -->
+  <div class="modal-overlay" id="share-modal">
+    <div class="modal-box share-modal-box">
+      <div class="modal-icon" style="text-align:center;">🔗</div>
+      <div class="modal-title">Share Your Resume</div>
+      <div class="modal-desc" style="text-align:center;">Anyone with this link can view your resume</div>
+      <div class="share-link-display" id="share-link-display">Generate your resume first to get a link.</div>
+      <div class="share-modal-btns">
+        <button class="share-modal-btn smbtn-copy" onclick="copyShareLink()">📋 Copy Link</button>
+        <button class="share-modal-btn smbtn-wa"   onclick="shareResume('whatsapp')">💬 WhatsApp</button>
+        <button class="share-modal-btn smbtn-tg"   onclick="shareResume('telegram')">✈ Telegram</button>
+      </div>
+      <br/>
+      <div style="text-align:center;">
+        <button class="btn-modal-close" onclick="closeShareModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TOAST ===================== -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ===================== JAVASCRIPT ===================== -->
+  <script>
+    /* ================================================================
+       STATE
+    ================================================================ */
+    let currentTemplate = 1;
+    let currentShareURL  = '';
+    const STORAGE_KEY    = 'resumeai_data_v2';
+
+    /* ================================================================
+       1. LOCAL STORAGE — AUTO SAVE & RESTORE
+    ================================================================ */
+    const FIELD_IDS = [
+      'inp-name','inp-email','inp-phone','inp-jobrole','inp-summary',
+      'inp-skills','inp-degree','inp-college','inp-year',
+      'inp-p1name','inp-p1desc','inp-p2name','inp-p2desc','inp-apikey'
+    ];
+
+    // Save all fields + template choice to localStorage
+    function saveToStorage() {
+      const data = { template: currentTemplate };
+      FIELD_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) data[id] = el.value;
+      });
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        // Show "Saved" indicator
+        const ind = document.getElementById('save-indicator');
+        ind.style.display = 'flex';
+        clearTimeout(window._saveTimer);
+        window._saveTimer = setTimeout(() => ind.style.display = 'none', 2000);
+        // Update last-saved text
+        const now = new Date();
+        document.getElementById('last-saved-txt').textContent =
+          `Last saved ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+      } catch(e) { /* storage full or blocked */ }
+    }
+
+    // Restore all fields from localStorage on page load
+    function restoreFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        FIELD_IDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (el && data[id] !== undefined) el.value = data[id];
+        });
+        if (data.template) {
+          currentTemplate = data.template;
+          document.querySelectorAll('.tmpl-btn').forEach((btn, i) => {
+            btn.classList.toggle('active', (i + 1) === currentTemplate);
+          });
+        }
+        // If name exists, auto-generate preview
+        const name = document.getElementById('inp-name').value.trim();
+        if (name.length > 1) generateResume();
+        showToast('✅ Progress restored from last session!');
+      } catch(e) {}
+    }
+
+    // Also restore from URL hash (shared resume)
+    function restoreFromURL() {
+      try {
+        const hash = window.location.hash.slice(1); // remove '#'
+        if (!hash) return;
+        const decoded = atob(hash);
+        const data = JSON.parse(decoded);
+        FIELD_IDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (el && data[id] !== undefined) el.value = data[id];
+        });
+        if (data.template) {
+          currentTemplate = data.template;
+          document.querySelectorAll('.tmpl-btn').forEach((btn, i) => {
+            btn.classList.toggle('active', (i + 1) === currentTemplate);
+          });
+        }
+        generateResume();
+        showToast('👋 Viewing a shared resume!');
+        return true; // URL restore succeeded
+      } catch(e) {
+        return false;
+      }
+    }
+
+    // Hook all inputs to auto-save on change
+    function hookAutoSave() {
+      FIELD_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', debounce(saveToStorage, 800));
+      });
+    }
+
+    /* ================================================================
+       2. TEMPLATE SELECTOR
+    ================================================================ */
+    function selectTemplate(n, btn) {
+      currentTemplate = n;
+      document.querySelectorAll('.tmpl-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      saveToStorage();
+      const nameVal = document.getElementById('inp-name').value.trim();
+      if (nameVal.length > 1) generateResume();
+    }
+
+    /* ================================================================
+       3. AI SUMMARY GENERATOR (Anthropic Claude API)
+    ================================================================ */
+    async function generateAISummary() {
+      const apiKey  = document.getElementById('inp-apikey').value.trim();
+      const name    = document.getElementById('inp-name').value.trim()    || 'a student';
+      const degree  = document.getElementById('inp-degree').value.trim()  || '';
+      const skills  = document.getElementById('inp-skills').value.trim()  || '';
+      const jobrole = document.getElementById('inp-jobrole').value.trim() || '';
+      const p1      = document.getElementById('inp-p1name').value.trim()  || '';
+      const p2      = document.getElementById('inp-p2name').value.trim()  || '';
+
+      if (!apiKey) {
+        showToast('⚠ Please enter your Anthropic API key first!');
+        document.getElementById('inp-apikey').focus();
+        return;
+      }
+
+      // Set button to loading state
+      const btn = document.getElementById('btn-ai');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="ai-loading"></span>…';
+
+      const prompt = `Write a professional 2-3 sentence resume summary for:
+Name: ${name}
+${degree ? 'Degree: ' + degree : ''}
+${jobrole ? 'Target Role: ' + jobrole : ''}
+${skills ? 'Skills: ' + skills : ''}
+${p1 || p2 ? 'Projects: ' + [p1, p2].filter(Boolean).join(', ') : ''}
+
+Requirements:
+- Sound professional and confident
+- Highlight passion and key skills
+- Mention target role if provided
+- Keep it under 60 words
+- Do NOT include any prefix like "Summary:" or quotes
+- Write in first person`;
+
+      try {
+        const response = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            // NOTE: In production, use a backend proxy — never expose API keys client-side
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model: 'claude-haiku-4-5-20251001', // Fast & cheap model
+            max_tokens: 200,
+            messages: [{ role: 'user', content: prompt }]
+          })
+        });
+
+        if (!response.ok) {
+          const err = await response.json();
+          throw new Error(err.error?.message || 'API error');
+        }
+
+        const data = await response.json();
+        const summary = data.content?.[0]?.text?.trim() || '';
+
+        if (summary) {
+          document.getElementById('inp-summary').value = summary;
+          saveToStorage();
+          showToast('✨ AI summary generated!');
+          // Auto-regenerate preview
+          generateResume();
+        } else {
+          throw new Error('Empty response');
+        }
+      } catch (err) {
+        console.error('AI error:', err);
+        showToast('❌ AI Error: ' + (err.message || 'Check your API key'));
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '✨ AI<br/>Generate';
+      }
+    }
+
+    /* ================================================================
+       4. ATS SCORE CHECKER
+    ================================================================ */
+    // Industry keywords that ATS systems commonly scan for
+    const ATS_KEYWORDS = {
+      technical: ['javascript','python','react','nodejs','sql','html','css','java','c++','typescript','git','api','database','aws','docker','linux','machine learning','data analysis','rest','agile'],
+      soft: ['communication','leadership','teamwork','problem-solving','management','collaboration','analytical','detail-oriented','organized','motivated'],
+      resume: ['developed','implemented','designed','built','created','managed','improved','optimized','led','delivered','analyzed','collaborated']
+    };
+
+    function runATSCheck() {
+      const name    = document.getElementById('inp-name').value.trim();
+      const skills  = document.getElementById('inp-skills').value.toLowerCase();
+      const summary = document.getElementById('inp-summary').value.toLowerCase();
+      const degree  = document.getElementById('inp-degree').value.trim();
+      const college = document.getElementById('inp-college').value.trim();
+      const p1desc  = document.getElementById('inp-p1desc').value.toLowerCase();
+      const p2desc  = document.getElementById('inp-p2desc').value.toLowerCase();
+
+      const fullText = (skills + ' ' + summary + ' ' + p1desc + ' ' + p2desc).toLowerCase();
+
+      // ── Scoring criteria ──
+      const checks = [
+        { label: 'Name is present',           pass: name.length > 0 },
+        { label: 'Email is present',           pass: document.getElementById('inp-email').value.trim().length > 0 },
+        { label: 'Phone number provided',      pass: document.getElementById('inp-phone').value.trim().length > 0 },
+        { label: 'Professional summary',       pass: summary.length > 30 },
+        { label: 'At least 3 skills listed',   pass: skills.split(',').filter(s => s.trim()).length >= 3 },
+        { label: 'Education section complete', pass: degree.length > 0 && college.length > 0 },
+        { label: 'Has project descriptions',   pass: p1desc.length > 20 || p2desc.length > 20 },
+        { label: 'Uses action verbs in description', pass: ATS_KEYWORDS.resume.some(w => fullText.includes(w)) },
+      ];
+
+      const passed   = checks.filter(c => c.pass).length;
+      const total    = checks.length;
+      const score    = Math.round((passed / total) * 100);
+      const level    = score >= 75 ? 'high' : score >= 45 ? 'mid' : 'low';
+      const emoji    = score >= 75 ? '🟢' : score >= 45 ? '🟡' : '🔴';
+
+      // ── Keyword analysis ──
+      const allKws = [...ATS_KEYWORDS.technical, ...ATS_KEYWORDS.soft];
+      const found   = allKws.filter(kw => fullText.includes(kw));
+      const missing = allKws.filter(kw => !fullText.includes(kw) && kw.length < 10).slice(0, 8);
+
+      // ── Render ──
+      const panel = document.getElementById('ats-panel');
+      panel.innerHTML = `
+        <div class="ats-header">
+          <div class="ats-title">${emoji} ATS Compatibility Score</div>
+          <div class="ats-score-badge ${level}">${score}%</div>
+        </div>
+        <div class="ats-bar-wrap">
+          <div class="ats-bar ${level}" style="width:${score}%"></div>
+        </div>
+        <div class="ats-checks">
+          ${checks.map(c => `
+            <div class="ats-check">
+              <span class="ats-check-icon">${c.pass ? '✅' : '❌'}</span>
+              <span>${c.label}</span>
+            </div>
+          `).join('')}
+        </div>
+        ${found.length > 0 ? `
+        <div class="ats-keywords" style="margin-top:14px;">
+          <div class="ats-keywords-label">✅ Detected Keywords (${found.length})</div>
+          <div class="ats-kw-wrap">
+            ${found.slice(0,10).map(k => `<span class="ats-kw-tag found">${k}</span>`).join('')}
+          </div>
+        </div>` : ''}
+        ${missing.length > 0 ? `
+        <div class="ats-keywords" style="margin-top:10px;">
+          <div class="ats-keywords-label">💡 Consider Adding</div>
+          <div class="ats-kw-wrap">
+            ${missing.map(k => `<span class="ats-kw-tag missing">${k}</span>`).join('')}
+          </div>
+        </div>` : ''}
+      `;
+    }
+
+    /* ================================================================
+       5. SHAREABLE LINK (URL Hash encoding)
+    ================================================================ */
+    function generateShareLink() {
+      const data = { template: currentTemplate };
+      // Do NOT include the API key in the share link for security!
+      const shareFields = FIELD_IDS.filter(id => id !== 'inp-apikey');
+      shareFields.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) data[id] = el.value;
+      });
+      try {
+        const encoded = btoa(JSON.stringify(data));
+        const url = `${window.location.origin}${window.location.pathname}#${encoded}`;
+        currentShareURL = url;
+        document.getElementById('share-link-inp').value = url;
+        document.getElementById('share-link-display').textContent = url;
+      } catch(e) {
+        currentShareURL = '';
+        document.getElementById('share-link-inp').value = 'Error generating link';
+      }
+    }
+
+    function openShareModal() {
+      if (!currentShareURL) {
+        showToast('⚠ Please generate your resume first!');
+        return;
+      }
+      document.getElementById('share-modal').classList.add('open');
+    }
+
+    function closeShareModal() {
+      document.getElementById('share-modal').classList.remove('open');
+    }
+
+    function copyShareLink() {
+      if (!currentShareURL) return;
+      navigator.clipboard.writeText(currentShareURL).then(() => {
+        showToast('📋 Link copied to clipboard!');
+      }).catch(() => {
+        // Fallback for older browsers
+        const inp = document.getElementById('share-link-inp');
+        inp.select();
+        document.execCommand('copy');
+        showToast('📋 Link copied!');
+      });
+    }
+
+    function shareResume(platform) {
+      if (!currentShareURL) return;
+      const url  = encodeURIComponent(currentShareURL);
+      const text = encodeURIComponent('Check out my resume built with ResumeAI! 🚀 ');
+      const links = {
+        whatsapp: `https://wa.me/?text=${text}${url}`,
+        telegram: `https://t.me/share/url?url=${url}&text=${text}`
+      };
+      window.open(links[platform], '_blank');
+    }
+
+    /* ================================================================
+       6. GENERATE RESUME (RENDER)
+    ================================================================ */
+    function generateResume() {
+      // ── Read inputs ──
+      const name    = document.getElementById('inp-name').value.trim()    || 'Your Name';
+      const email   = document.getElementById('inp-email').value.trim()   || '';
+      const phone   = document.getElementById('inp-phone').value.trim()   || '';
+      const summary = document.getElementById('inp-summary').value.trim() || '';
+      const skills  = document.getElementById('inp-skills').value.trim()
+                        .split(',').map(s => s.trim()).filter(Boolean);
+      const degree  = document.getElementById('inp-degree').value.trim()  || '';
+      const college = document.getElementById('inp-college').value.trim() || '';
+      const year    = document.getElementById('inp-year').value.trim()    || '';
+      const p1name  = document.getElementById('inp-p1name').value.trim()  || '';
+      const p1desc  = document.getElementById('inp-p1desc').value.trim()  || '';
+      const p2name  = document.getElementById('inp-p2name').value.trim()  || '';
+      const p2desc  = document.getElementById('inp-p2desc').value.trim()  || '';
+
+      // ── Build reusable HTML fragments ──
+      const contactHTML   = [email, phone].filter(Boolean)
+                              .map(c => `<span>${escapeHTML(c)}</span>`).join('');
+      const skillTagsHTML = skills.map(s => `<span class="r-skill-tag">${escapeHTML(s)}</span>`).join('');
+
+      let projectsHTML = '';
+      if (p1name) projectsHTML += `
+        <div class="r-project-item">
+          <div class="r-project-name">${escapeHTML(p1name)}</div>
+          ${p1desc ? `<div class="r-project-desc">${escapeHTML(p1desc)}</div>` : ''}
+        </div>`;
+      if (p2name) projectsHTML += `
+        <div class="r-project-item">
+          <div class="r-project-name">${escapeHTML(p2name)}</div>
+          ${p2desc ? `<div class="r-project-desc">${escapeHTML(p2desc)}</div>` : ''}
+        </div>`;
+
+      // ── Shared sections used in multiple templates ──
+      const summarySection = summary ? `
+        <div class="r-section">
+          <div class="r-section-title">About Me</div>
+          <div class="r-summary">${escapeHTML(summary)}</div>
+        </div>` : '';
+
+      const skillsSection = skills.length ? `
+        <div class="r-section">
+          <div class="r-section-title">Skills</div>
+          <div class="r-skills-wrap">${skillTagsHTML}</div>
+        </div>` : '';
+
+      const eduSection = degree ? `
+        <div class="r-section">
+          <div class="r-section-title">Education</div>
+          <div class="r-edu-item">
+            <div class="r-edu-degree">${escapeHTML(degree)}</div>
+            ${college ? `<div class="r-edu-school">${escapeHTML(college)}</div>` : ''}
+            ${year    ? `<div class="r-edu-year">${escapeHTML(year)}</div>` : ''}
+          </div>
+        </div>` : '';
+
+      const projSection = projectsHTML ? `
+        <div class="r-section">
+          <div class="r-section-title">Projects</div>
+          ${projectsHTML}
+        </div>` : '';
+
+      // ── Render by template ──
+      let html = '';
+
+      if (currentTemplate === 1) {
+        html = `
+          <div class="resume tmpl-1">
+            <div class="r-header">
+              <div class="r-name">${escapeHTML(name)}</div>
+              <div class="r-contact">${contactHTML}</div>
+            </div>
+            <div class="r-body">
+              ${summarySection}${skillsSection}${eduSection}${projSection}
+            </div>
+          </div>`;
+      }
+
+      else if (currentTemplate === 2) {
+        const initials = name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+        html = `
+          <div class="resume tmpl-2">
+            <div class="r-header">
+              <div class="r-avatar">${initials}</div>
+              <div>
+                <div class="r-name">${escapeHTML(name)}</div>
+                <div class="r-contact">${contactHTML}</div>
+              </div>
+            </div>
+            <div class="r-body">
+              <div class="r-main">${summarySection}${eduSection}${projSection}</div>
+              <div class="r-sidebar">${skillsSection}</div>
+            </div>
+          </div>`;
+      }
+
+      else if (currentTemplate === 3) {
+        html = `
+          <div class="resume tmpl-3">
+            <div class="r-header">
+              <div class="r-name">${escapeHTML(name)}</div>
+              <div class="r-contact">${contactHTML}</div>
+            </div>
+            <div class="r-body">
+              ${summarySection}${skillsSection}${eduSection}${projSection}
+            </div>
+          </div>`;
+      }
+
+      // ── Inject HTML ──
+      const output = document.getElementById('resume-output');
+      output.innerHTML = html;
+      document.getElementById('live-badge').classList.add('visible');
+
+      // ── Run ATS check ──
+      runATSCheck();
+
+      // ── Generate share link ──
+      generateShareLink();
+
+      showToast('✅ Resume generated!');
+    }
+
+    /* ================================================================
+       7. PDF DOWNLOAD
+    ================================================================ */
+    async function downloadPDF() {
+      const output = document.getElementById('resume-output');
+      if (!output.querySelector('.resume')) {
+        showToast('⚠ Please generate your resume first!');
+        return;
+      }
+      showToast('⏳ Preparing your PDF…');
+      try {
+        const canvas = await html2canvas(output, {
+          scale: 2, useCORS: true, backgroundColor: '#ffffff'
+        });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const imgH  = (canvas.height * pageW) / canvas.width;
+        pdf.addImage(imgData, 'PNG', 0, 0, pageW, Math.min(imgH, pageH));
+        const name = document.getElementById('inp-name').value.trim() || 'resume';
+        pdf.save(`${name.replace(/\s+/g, '_')}_resume.pdf`);
+        showToast('🎉 PDF downloaded!');
+      } catch (err) {
+        console.error(err);
+        showToast('❌ PDF error. Try again.');
+      }
+    }
+
+    /* ================================================================
+       8. MODALS & SHARE
+    ================================================================ */
+    function openPremium()  { document.getElementById('premium-modal').classList.add('open'); }
+    function closePremium() { document.getElementById('premium-modal').classList.remove('open'); }
+
+    // Close modals on overlay click
+    ['premium-modal','share-modal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', function(e) {
+        if (e.target === this) this.classList.remove('open');
+      });
+    });
+
+    function shareApp(platform) {
+      const url  = encodeURIComponent(window.location.href.split('#')[0]);
+      const msg  = encodeURIComponent('🚀 Create your free resume in seconds with ResumeAI! AI-powered, ATS-checked. Try it: ' + window.location.href.split('#')[0]);
+      const title = encodeURIComponent('Free AI Resume Builder');
+      const links = {
+        whatsapp: `https://wa.me/?text=${msg}`,
+        telegram: `https://t.me/share/url?url=${url}&text=${title}`,
+        reddit:   `https://reddit.com/submit?url=${url}&title=${title}`
+      };
+      window.open(links[platform], '_blank');
+    }
+
+    /* ================================================================
+       9. UTILITIES
+    ================================================================ */
+    // XSS protection
+    function escapeHTML(str) {
+      const d = document.createElement('div');
+      d.textContent = str;
+      return d.innerHTML;
+    }
+
+    // Debounce
+    function debounce(fn, delay) {
+      let t;
+      return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), delay); };
+    }
+
+    // Toast
+    let toastTimer;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+    }
+
+    /* ================================================================
+       10. INIT — Live preview + restore on load
+    ================================================================ */
+    // Hook live auto-preview (debounced)
+    const livePreviewDebounce = debounce(() => {
+      const nameVal = document.getElementById('inp-name').value.trim();
+      if (nameVal.length > 1) generateResume();
+    }, 650);
+
+    document.querySelectorAll('#builder-section input, #builder-section textarea').forEach(el => {
+      if (el.id !== 'inp-apikey') { // Don't trigger preview on API key input
+        el.addEventListener('input', livePreviewDebounce);
+      }
+    });
+
+    // On page load: try URL hash first, then localStorage
+    window.addEventListener('load', () => {
+      hookAutoSave();
+      const restoredFromURL = restoreFromURL();
+      if (!restoredFromURL) restoreFromStorage();
+    });
+  </script>
+</body>
+</html>
